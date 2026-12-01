@@ -3,14 +3,13 @@ import tkinter as tk
 from tkinter import messagebox
 
 
-
 def create_db():
     conn = sqlite3.connect("Klinik.db")
     cursor = conn.cursor()
 
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS nilai_siswa (
-            nim INTEGER PRIMARY KEY AUTOINCREMENT,
+            nim TEXT PRIMARY KEY,
             nama_mahasiswa TEXT NOT NULL,
             semester INTEGER NOT NULL,
             jam_tidur INTEGER NOT NULL,
@@ -27,7 +26,6 @@ def create_db():
 create_db()
 
 
-
 def prediksi_stress(tingkat_stress):
 
     if tingkat_stress >= 8:
@@ -37,21 +35,20 @@ def prediksi_stress(tingkat_stress):
         return "Risiko Sedang", "#ffee00"
 
     elif 1 <= tingkat_stress <= 4:
-            return "Risiko Rendah", "#7bff00"
-    
+        return "Risiko Rendah", "#7bff00"
+
     else:
         return "Tidak Dapat Ditentukan", "#ffffff"
-
 
 
 def submit_nilai():
 
     nama = entry_nama.get().strip()
     nim = entry_nim.get().strip()
-    semester = entry_semester.get().strip()
 
     try:
         semester = int(entry_semester.get())
+        tidur = int(entry_tidur.get())
         stress = int(entry_stress.get())
 
     except ValueError:
@@ -63,64 +60,69 @@ def submit_nilai():
         return
 
     if not nim:
-        messagebox.showerror("Error", "nim tidak boleh kosong!")
+        messagebox.showerror("Error", "NIM tidak boleh kosong!")
         return
 
-    if not semester:
-        messagebox.showerror("Error", "semester keanggotaan harus diisi!")
+    if semester <= 0:
+        messagebox.showerror("Error", "Semester harus lebih dari 0")
         return
 
-    if semester < 0 or stress < 0:
-        messagebox.showerror("Error", "Angka tidak boleh negatif!")
+    if stress < 1 or stress > 10:
+        messagebox.showerror("Error", "Tingkat stres harus antara 1-10!")
         return
 
-    hasil_prediksi, warna = prediksi_stress(
-        stress
-    )
+    hasil_prediksi, warna = prediksi_stress(stress)
 
     conn = sqlite3.connect("Klinik.db")
     cursor = conn.cursor()
 
-    cursor.execute("""
-        INSERT INTO nilai_siswa (
-            nim INTEGER PRIMARY KEY AUTOINCREMENT,
-            nama_mahasiswa TEXT NOT NULL,
-            semester TEXT NOT NULL,
-            jam_tidur INTEGER NOT NULL,
-            tingkat_stress INTEGER NOT NULL,
-            nilai_prediksi INTEGER,
-            hasil_prediksi TEXT
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, (
-        nim,
-        nama,
-        semester,
-        stress,
-        stress,
-        hasil_prediksi
-    ))
+    try:
+        cursor.execute("""
+            INSERT INTO nilai_siswa (
+                nim,
+                nama_mahasiswa,
+                semester,
+                jam_tidur,
+                tingkat_stress,
+                nilai_prediksi,
+                hasil_prediksi
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            nim,
+            nama,
+            semester,
+            tidur,
+            stress,
+            stress,
+            hasil_prediksi
+        ))
 
-    conn.commit()
+        conn.commit()
+
+    except sqlite3.IntegrityError:
+        messagebox.showerror("Error", "NIM sudah terdaftar!")
+        conn.close()
+        return
+
     conn.close()
 
     messagebox.showinfo(
         "Hasil Prediksi",
         f"Nama Mahasiswa: {nama}\n"
-        f"nim :{nim}\n"
+        f"NIM: {nim}\n"
         f"Hasil Prediksi: {hasil_prediksi}"
     )
 
     entry_nama.delete(0, tk.END)
     entry_nim.delete(0, tk.END)
     entry_semester.delete(0, tk.END)
+    entry_tidur.delete(0, tk.END)
     entry_stress.delete(0, tk.END)
 
 
-
-
 root = tk.Tk()
-root.title("klinik by russ.co")
+root.title("Klinik by russ.co")
 root.geometry("450x500")
 
 
@@ -146,13 +148,15 @@ def buat_input(teks):
 
     entry = tk.Entry(frame, width=20)
     entry.pack(side="left")
+
     return entry
 
-entry_nama = buat_input("Nama Mahasiswa")
-entry_nim = buat_input("nim Mahasiswa")
-entry_semester = buat_input("semester ")
-entry_stress = buat_input("Tingkat Kestressan")
 
+entry_nama = buat_input("Nama Mahasiswa")
+entry_nim = buat_input("NIM Mahasiswa")
+entry_semester = buat_input("Semester")
+entry_tidur = buat_input("Jam Tidur")
+entry_stress = buat_input("Tingkat Stres (1-10)")
 
 
 def on_enter(e):
@@ -174,5 +178,6 @@ btn_submit = tk.Button(
 btn_submit.pack(pady=15)
 btn_submit.bind("<Enter>", on_enter)
 btn_submit.bind("<Leave>", on_leave)
+
 
 root.mainloop()
